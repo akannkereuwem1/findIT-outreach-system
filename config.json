@@ -1,0 +1,35 @@
+{
+  "system": {
+    "name": "Compliant Internship Outreach Automation",
+    "version": "1.0.0",
+    "framework": "DOE (Directive-Orchestration-Execution)"
+  },
+  "targets": {
+    "geographic_locations": ["Lagos", "Abuja", "Uyo"],
+    "country": "Nigeria",
+    "industries": ["Tech", "Finance", "HealthCare", "AI"],
+    "role_type": "Software Engineering Internship"
+  },
+  "rate_limits": {
+    "daily_email_limit": 10,
+    "hourly_email_limit": 5,
+    "min_delay_between_emails_seconds": 120
+  },
+  "email": {
+    "delivery_method": "SMTP",
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 587,
+    "use_tls": true
+  },
+  "compliance": {
+    "include_unsubscribe_link": true,
+    "log_all_outreach": true,
+    "respect_do_not_contact": true
+  },
+  "paths": {
+    "leads_file": ".tmp/leads.json",
+    "contacts_file": ".tmp/contacts.json",
+    "sent_log": ".tmp/sent_log.json",
+    "templates_dir": "templates/"
+  }
+}
