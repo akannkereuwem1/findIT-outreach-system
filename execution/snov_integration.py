@@ -3,24 +3,37 @@ Snov.io Integration - Email Finding & Verification
 Execution Layer - API integration for contact discovery
 
 API Documentation: https://snov.io/api
+
+Refactored: uses shared.DataManager for contacts I/O and
+shared.ConfigManager for Snov credentials.
 """
 
+import sys
 import os
+import io
 import json
 import time
 import requests
 from pathlib import Path
 from typing import Dict, List, Optional
-from dotenv import load_dotenv
 
-# Load environment variables
-env_path = Path(__file__).parent.parent / ".env"
-load_dotenv(env_path)
+# Fix Windows console encoding for emoji support (only once)
+if sys.platform == 'win32' and not os.environ.get('_ENCODING_FIXED'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+        os.environ['_ENCODING_FIXED'] = '1'
+    except (AttributeError, io.UnsupportedOperation):
+        pass
 
-# Paths
-BASE_DIR = Path(__file__).parent.parent
-TMP_DIR = BASE_DIR / ".tmp"
-CONTACTS_FILE = TMP_DIR / "contacts.json"
+# Add execution directory to path so shared/ is importable when running directly
+sys.path.insert(0, str(Path(__file__).parent))
+
+from shared.data_manager import DataManager
+from shared.config_manager import ConfigManager
+
+_dm = DataManager()
+_cfg = ConfigManager()
 
 # Snov.io API endpoints
 SNOV_API_BASE = "https://api.snov.io/v1"
@@ -31,10 +44,11 @@ class SnovioClient:
     """Snov.io API client for email finding and verification."""
     
     def __init__(self):
-        self.user_id = os.getenv("SNOV_USER_ID")
-        self.api_secret = os.getenv("SNOV_API_SECRET")
+        creds = _cfg.get_snov_credentials()
+        self.user_id = creds["user_id"]
+        self.api_secret = creds["api_secret"]
         self.access_token = None
-        
+
         if not self.user_id or not self.api_secret:
             print("[WARNING] Snov.io credentials not found in .env")
             print("Required: SNOV_USER_ID and SNOV_API_SECRET")
@@ -296,18 +310,13 @@ def find_contacts_for_company(domain: str) -> List[Dict]:
 
 
 def load_contacts() -> List[Dict]:
-    """Load contacts from file."""
-    if CONTACTS_FILE.exists():
-        with open(CONTACTS_FILE, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return []
+    """Load contacts from file. Delegates to DataManager."""
+    return _dm.load_contacts()
 
 
 def save_contacts(contacts: List[Dict]):
-    """Save contacts to file."""
-    TMP_DIR.mkdir(exist_ok=True)
-    with open(CONTACTS_FILE, 'w', encoding='utf-8') as f:
-        json.dump(contacts, f, indent=2, default=str)
+    """Save contacts to file. Delegates to DataManager."""
+    _dm.save_contacts(contacts)
 
 
 def update_contact_confidence(email: str, new_confidence: str, verification_status: str = None):

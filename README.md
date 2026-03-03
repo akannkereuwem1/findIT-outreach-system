@@ -61,8 +61,11 @@ python execution/main.py send
 | Command | Description |
 |---------|-------------|
 | `python execution/main.py status` | View dashboard (contacts, limits, stats) |
-| `python execution/main.py send` | Send outreach emails |
+| `python execution/main.py send` | Send outreach emails (asks for confirmation) |
 | `python execution/main.py send --dry-run` | Preview without sending |
+| `python execution/main.py send --force` | Bypass rate limits (manual override) |
+| `python execution/main.py send --batch` | Send all pending without confirmation prompt |
+| `python execution/main.py send --force --batch` | Send all pending, bypass rate limits (replaces quick_send.py) |
 | `python execution/research_agent.py auto` | **Auto-discover new companies** |
 | `python execution/add_data.py` | Add companies manually |
 
@@ -106,19 +109,31 @@ Built-in protection against spam flags:
 
 ```
 findme_automation/
-├── execution/           # Python scripts
-│   ├── main.py          # Main entry point
-│   ├── research_agent.py # Auto company discovery
-│   ├── send_email.py    # Email sending
-│   ├── add_data.py      # Manual data entry
-│   └── ...
-├── directives/          # Process documentation (SOPs)
-├── .tmp/                # Data storage (git-ignored)
-│   ├── leads.json      # Companies
-│   ├── contacts.json   # Email contacts
-│   └── sent_log.json   # Send history
-├── config.json          # Settings
-└── .env                 # Credentials (git-ignored)
+├── execution/
+│   ├── shared/                  # Shared utility modules (refactored)
+│   │   ├── data_manager.py      # Centralized JSON data access
+│   │   ├── config_manager.py    # Centralized config/env loading
+│   │   ├── validators.py        # Email & domain validation
+│   │   └── utils.py             # Common helper functions
+│   ├── main.py                  # Main orchestration entry point
+│   ├── research_agent.py        # Auto company discovery
+│   ├── send_email.py            # SMTP email sending
+│   ├── add_data.py              # Interactive data entry
+│   ├── extract_contacts.py      # Contact management
+│   ├── scrape_companies.py      # Lead management
+│   ├── compliance_check.py      # Pre-send compliance checks
+│   ├── logger.py                # Audit logging
+│   ├── rate_limiter.py          # Rate limiting
+│   ├── render_template.py       # Email template rendering
+│   └── snov_integration.py      # Snov.io API integration
+├── directives/                  # SOPs (process documentation)
+├── .tmp/                        # Data storage (git-ignored)
+│   ├── leads.json               # Company database
+│   ├── contacts.json            # HR/recruiter emails
+│   ├── sent_log.json            # Email audit log
+│   └── do_not_contact.json      # Opt-out list
+├── config.json                  # Settings
+└── .env                         # Credentials (git-ignored)
 ```
 
 ## Data Files

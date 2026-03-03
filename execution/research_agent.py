@@ -16,7 +16,6 @@ Usage:
 
 import os
 import re
-import json
 import sys
 import io
 import time
@@ -25,7 +24,6 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from datetime import datetime
 from urllib.parse import urlparse, quote_plus
-from dotenv import load_dotenv
 
 # Fix Windows console encoding for emoji support (only once)
 if sys.platform == 'win32' and not os.environ.get('_ENCODING_FIXED'):
@@ -41,16 +39,19 @@ try:
 except ImportError:
     search = None
 
-# Load environment
-env_path = Path(__file__).parent.parent / ".env"
-load_dotenv(env_path)
+# Add execution directory to path so shared/ is importable when running directly
+sys.path.insert(0, str(Path(__file__).parent))
+
+from shared.config_manager import ConfigManager
 
 # Import local modules
 from scrape_companies import add_lead, load_leads, get_leads_summary
 
+_cfg = ConfigManager()
+
 # Configuration
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
-GOOGLE_CSE_ID = os.getenv("GOOGLE_CSE_ID", "")  # Custom Search Engine ID (optional)
+GOOGLE_API_KEY = _cfg.get("GOOGLE_API_KEY")
+GOOGLE_CSE_ID = _cfg.get("GOOGLE_CSE_ID", "")
 
 # Rate limiting for web requests
 REQUEST_DELAY = 2  # seconds between requests

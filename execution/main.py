@@ -3,14 +3,18 @@ Main Orchestration Script - Internship Outreach Automation
 Execution Layer - Main entry point for running outreach campaigns
 
 Usage:
-    python main.py status          - Show system status
-    python main.py seed            - Seed sample data
-    python main.py send [--dry-run] - Run outreach campaign
-    python main.py send-one EMAIL  - Send to specific email
+    python main.py status               - Show system status
+    python main.py seed                 - Seed sample data
+    python main.py send [--dry-run]     - Run outreach campaign
+    python main.py send [--force]       - Bypass rate limits (manual override)
+    python main.py send [--batch]       - Send all pending at once
+    python main.py send-one EMAIL       - Send to specific email
+
+Refactored: get_company_industry now imported from shared.utils.
+            quick_send.py functionality merged via --force / --batch flags.
 """
 
 import argparse
-import json
 import sys
 import time
 import io
@@ -30,23 +34,29 @@ if sys.platform == 'win32' and not os.environ.get('_ENCODING_FIXED'):
 # Add execution directory to path
 sys.path.insert(0, str(Path(__file__).parent))
 
+from shared.utils import get_company_industry as _get_industry
 from logger import (
-    get_daily_sent_count, 
+    get_daily_sent_count,
     get_hourly_sent_count,
     generate_daily_summary,
-    ensure_tmp_dir
+    ensure_tmp_dir,
 )
 from rate_limiter import rate_limiter
 from scrape_companies import load_leads, get_leads_summary, seed_sample_data
 from extract_contacts import (
-    load_contacts, 
-    get_pending_contacts, 
+    load_contacts,
+    get_pending_contacts,
     get_contacts_summary,
     seed_sample_contacts,
-    update_contact_status
+    update_contact_status,
 )
 from compliance_check import filter_compliant_contacts, get_compliance_summary
 from send_email import send_single_email
+
+
+def get_company_industry(company_name: str) -> str:
+    """Get industry for a company from leads data."""
+    return _get_industry(company_name, load_leads())
 
 
 def show_status():
@@ -107,13 +117,15 @@ def seed_data():
     print("Run 'python main.py status' to see the data.")
 
 
-def run_outreach_campaign(dry_run: bool = False, max_emails: int = None):
+def run_outreach_campaign(dry_run: bool = False, max_emails: int = None, force: bool = False, batch: bool = False):
     """
     Run the outreach campaign.
-    
+
     Args:
-        dry_run: If True, don't actually send emails
-        max_emails: Maximum emails to send (default: daily limit)
+        dry_run:    If True, don't actually send emails (for testing).
+        max_emails: Maximum emails to send (default: daily limit).
+        force:      If True, bypass rate limiting (manual override / quick-send mode).
+        batch:      If True, send all pending contacts at once without confirmation.
     """
     print("\n" + "="*50)
     print("  INTERNSHIP OUTREACH CAMPAIGN")
@@ -143,22 +155,25 @@ def run_outreach_campaign(dry_run: bool = False, max_emails: int = None):
         print("\nNo compliant contacts to email.")
         return
     
-    # Check rate limits
+    # Check rate limits (skipped when --force)
     rate_status = rate_limiter.get_status()
-    available_sends = min(
-        rate_status['daily_remaining'],
-        len(compliant),
-        max_emails if max_emails else 999
-    )
-    
-    print(f"\n[Will attempt to send {available_sends} email(s)]")
-    
+    if force:
+        available_sends = min(len(compliant), max_emails if max_emails else 999)
+        print(f"\n[FORCE MODE] Bypassing rate limits - will send {available_sends} email(s)")
+    else:
+        available_sends = min(
+            rate_status['daily_remaining'],
+            len(compliant),
+            max_emails if max_emails else 999
+        )
+        print(f"\n[Will attempt to send {available_sends} email(s)]")
+
     if available_sends == 0:
-        print("Rate limit reached. Try again later.")
+        print("Rate limit reached. Try again later. Use --force to bypass.")
         return
-    
-    # Confirmation
-    if not dry_run:
+
+    # Confirmation (skipped for dry_run and --batch)
+    if not dry_run and not batch:
         confirm = input("\nProceed with sending? (y/n): ")
         if confirm.lower() != 'y':
             print("Cancelled.")
@@ -170,8 +185,8 @@ def run_outreach_campaign(dry_run: bool = False, max_emails: int = None):
     for i, contact in enumerate(compliant[:available_sends]):
         print(f"\n[{i+1}/{available_sends}] Processing: {contact['contact_email']}")
         
-        # Wait for rate limit
-        if not dry_run and not rate_limiter.wait_if_needed():
+        # Wait for rate limit (skipped in force/dry-run mode)
+        if not dry_run and not force and not rate_limiter.wait_if_needed():
             print("Daily limit reached. Stopping.")
             break
         
@@ -210,15 +225,6 @@ def run_outreach_campaign(dry_run: bool = False, max_emails: int = None):
     print(f"  Failed: {results['failed']}")
     print(f"  Skipped: {results['skipped']}")
     print("="*50)
-
-
-def get_company_industry(company_name: str) -> str:
-    """Get industry for a company from leads data."""
-    leads = load_leads()
-    for lead in leads:
-        if lead['company_name'].lower() == company_name.lower():
-            return lead.get('industry', 'Tech')
-    return 'Tech'  # Default
 
 
 def send_to_one(email: str, dry_run: bool = False):
@@ -260,21 +266,30 @@ def main():
                        help='Command to run')
     parser.add_argument('--dry-run', action='store_true',
                        help='Run without actually sending emails')
+    parser.add_argument('--force', action='store_true',
+                       help='Bypass rate limits (manual override / replaces quick_send.py)')
+    parser.add_argument('--batch', action='store_true',
+                       help='Send all pending contacts without confirmation prompt')
     parser.add_argument('--max', type=int, default=None,
                        help='Maximum emails to send')
     parser.add_argument('email', nargs='?', default=None,
                        help='Email address (for send-one command)')
-    
+
     args = parser.parse_args()
-    
+
     ensure_tmp_dir()
-    
+
     if args.command == 'status':
         show_status()
     elif args.command == 'seed':
         seed_data()
     elif args.command == 'send':
-        run_outreach_campaign(dry_run=args.dry_run, max_emails=args.max)
+        run_outreach_campaign(
+            dry_run=args.dry_run,
+            max_emails=args.max,
+            force=args.force,
+            batch=args.batch,
+        )
     elif args.command == 'send-one':
         if not args.email:
             print("Error: Please provide an email address")

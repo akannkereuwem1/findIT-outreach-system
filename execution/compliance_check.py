@@ -1,28 +1,31 @@
 """
 Compliance Check Module - Pre-send validation
 Execution Layer - Deterministic compliance validation
+
+Refactored: validate_email_format and is_personal_email now imported from
+shared.validators instead of being redefined locally.
 """
 
-import re
+import sys
+import os
+import io
+from pathlib import Path
 from typing import Dict, List, Tuple
+
+# Fix Windows console encoding for emoji support (only once)
+if sys.platform == 'win32' and not os.environ.get('_ENCODING_FIXED'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+        os.environ['_ENCODING_FIXED'] = '1'
+    except (AttributeError, io.UnsupportedOperation):
+        pass
+
+# Add execution directory to path so shared/ is importable when running directly
+sys.path.insert(0, str(Path(__file__).parent))
+
+from shared.validators import validate_email_format, is_personal_email
 from logger import is_do_not_contact, was_email_sent
-
-
-def validate_email_format(email: str) -> bool:
-    """Validate email format using regex."""
-    pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
-    return bool(re.match(pattern, email))
-
-
-def is_personal_email(email: str) -> bool:
-    """Check if email is a personal email domain."""
-    personal_domains = [
-        'gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com',
-        'aol.com', 'icloud.com', 'mail.com', 'protonmail.com',
-        'ymail.com', 'live.com'
-    ]
-    domain = email.lower().split('@')[-1]
-    return domain in personal_domains
 
 
 def check_contact_compliance(contact: Dict) -> Tuple[bool, List[str]]:

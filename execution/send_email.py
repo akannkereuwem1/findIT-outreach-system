@@ -1,43 +1,61 @@
 """
 Send Email Module - SMTP Email Sending with Compliance
 Execution Layer - Deterministic email sending
+
+Refactored: SMTP credentials now loaded via shared.ConfigManager.
 """
 
+import sys
 import os
+import io
 import smtplib
 import ssl
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from typing import Dict, Optional, Tuple
 from pathlib import Path
-from dotenv import load_dotenv
 
-# Load environment variables
-env_path = Path(__file__).parent.parent / ".env"
-load_dotenv(env_path)
+# Fix Windows console encoding for emoji support (only once)
+if sys.platform == 'win32' and not os.environ.get('_ENCODING_FIXED'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+        os.environ['_ENCODING_FIXED'] = '1'
+    except (AttributeError, io.UnsupportedOperation):
+        pass
+
+# Add execution directory to path so shared/ is importable when running directly
+sys.path.insert(0, str(Path(__file__).parent))
+
+from shared.config_manager import ConfigManager
 
 # Import local modules
 from logger import (
-    log_sent_email, 
-    is_do_not_contact, 
+    log_sent_email,
+    is_do_not_contact,
     was_email_sent,
     add_to_do_not_contact
 )
 from rate_limiter import rate_limiter
 from render_template import render_template, select_template, generate_personalization
 
+_cfg = ConfigManager()
+
 
 class EmailSender:
     """SMTP Email Sender with compliance checks."""
     
     def __init__(self):
-        self.smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com")
-        self.smtp_port = int(os.getenv("SMTP_PORT", 587))
-        self.smtp_username = os.getenv("SMTP_USERNAME")
-        self.smtp_password = os.getenv("SMTP_PASSWORD")
-        self.sender_name = os.getenv("SENDER_NAME", "")
-        self.sender_email = os.getenv("SENDER_EMAIL")
-        
+        smtp_conf = _cfg.get_smtp_config()
+        sender_info = _cfg.get_sender_info()
+
+        self.smtp_host = smtp_conf["smtp_host"]
+        self.smtp_port = smtp_conf["smtp_port"]
+        self.smtp_username = smtp_conf["smtp_username"]
+        self.smtp_password = smtp_conf["smtp_password"]
+        self.sender_name = sender_info["SENDER_NAME"]
+        self.sender_email = sender_info["SENDER_EMAIL"]
+
         self._validate_config()
     
     def _validate_config(self):

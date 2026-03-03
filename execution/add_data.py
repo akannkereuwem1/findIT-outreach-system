@@ -1,13 +1,29 @@
 """
 Add Companies & Contacts - Interactive Script
 Run: python add_data.py
+
+Refactored: domain extraction now uses shared.validators.extract_domain_from_url.
 """
 
 import sys
-sys.path.insert(0, '.')
+import os
+import io
+from pathlib import Path
 
-from scrape_companies import add_lead, get_leads_summary
-from extract_contacts import add_contact, get_contacts_summary
+# Fix Windows console encoding for emoji support (only once)
+if sys.platform == 'win32' and not os.environ.get('_ENCODING_FIXED'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+        os.environ['_ENCODING_FIXED'] = '1'
+    except (AttributeError, io.UnsupportedOperation):
+        pass
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+from shared.validators import extract_domain_from_url
+from scrape_companies import add_lead, get_leads_summary, load_leads
+from extract_contacts import add_contact, get_contacts_summary, load_contacts
 
 
 def add_company_interactive():
@@ -126,34 +142,30 @@ def bulk_add_nigerian_companies():
 
 def generate_generic_contacts():
     """Generate careers@domain contacts for companies without contacts."""
-    from scrape_companies import load_leads
-    from extract_contacts import load_contacts
-    
     leads = load_leads()
     contacts = load_contacts()
-    
+
     # Find companies without contacts
     companies_with_contacts = set(c['company_name'].lower() for c in contacts)
     companies_without = [
-        lead for lead in leads 
+        lead for lead in leads
         if lead['company_name'].lower() not in companies_with_contacts
     ]
-    
+
     print(f"\n[Found {len(companies_without)} companies without contacts]")
-    
+
     if not companies_without:
         print("All companies have contacts!")
         return
-    
+
     confirm = input(f"Generate careers@ emails for these? (y/n) [y]: ").strip().lower()
     if confirm == 'n':
         return
-    
+
     added = 0
     for lead in companies_without:
-        website = lead.get('website', '')
-        domain = website.lower().replace('https://', '').replace('http://', '').replace('www.', '').split('/')[0]
-        
+        domain = extract_domain_from_url(lead.get('website', ''))
+
         if domain:
             result = add_contact(
                 company_name=lead['company_name'],
@@ -165,7 +177,7 @@ def generate_generic_contacts():
             )
             if result.get("status") == "added":
                 added += 1
-    
+
     print(f"\n[SUCCESS] Generated {added} contacts!")
 
 

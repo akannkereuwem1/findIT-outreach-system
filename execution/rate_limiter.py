@@ -1,13 +1,35 @@
 """
 Rate Limiter Module - Enforce email sending limits
 Execution Layer - Deterministic rate limiting
+
+Refactored: rate limits now loaded from shared.ConfigManager (config.json).
 """
 
+import sys
+import os
+import io
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Tuple
 
+# Fix Windows console encoding for emoji support (only once)
+if sys.platform == 'win32' and not os.environ.get('_ENCODING_FIXED'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+        os.environ['_ENCODING_FIXED'] = '1'
+    except (AttributeError, io.UnsupportedOperation):
+        pass
+
+# Add execution directory to path so shared/ is importable when running directly
+sys.path.insert(0, str(Path(__file__).parent))
+
+from shared.config_manager import ConfigManager
 from logger import get_daily_sent_count, get_hourly_sent_count
+
+_cfg = ConfigManager()
+_rl = _cfg.get_rate_limits()
 
 
 class RateLimiter:
@@ -100,11 +122,11 @@ class RateLimiter:
         }
 
 
-# Global rate limiter instance with config defaults
+# Global rate limiter instance — limits sourced from config.json via ConfigManager
 rate_limiter = RateLimiter(
-    daily_limit=10,
-    hourly_limit=5,
-    min_delay_seconds=5  # Minimal delay for testing
+    daily_limit=_rl["daily_email_limit"],
+    hourly_limit=_rl["hourly_email_limit"],
+    min_delay_seconds=5  # Minimal delay for testing; production uses config value
 )
 
 

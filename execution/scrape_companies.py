@@ -4,39 +4,50 @@ Execution Layer - Company discovery and data collection
 
 NOTE: This script provides a framework. Actual scraping implementation
 depends on available APIs and should respect terms of service.
+
+Refactored: uses shared.DataManager for all JSON I/O.
+Removed local duplicates: ensure_tmp_dir, load_leads, save_leads.
 """
 
-import json
 import os
+import sys
+import io
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 import time
 
-# Paths
-BASE_DIR = Path(__file__).parent.parent
-TMP_DIR = BASE_DIR / ".tmp"
-LEADS_FILE = TMP_DIR / "leads.json"
+# Fix Windows console encoding for emoji support (only once)
+if sys.platform == 'win32' and not os.environ.get('_ENCODING_FIXED'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+        os.environ['_ENCODING_FIXED'] = '1'
+    except (AttributeError, io.UnsupportedOperation):
+        pass
+
+# Add execution directory to path so shared/ is importable when running directly
+sys.path.insert(0, str(Path(__file__).parent))
+
+from shared.data_manager import DataManager
+from shared.validators import extract_domain_from_url
+
+_dm = DataManager()
 
 
 def ensure_tmp_dir():
-    """Ensure .tmp directory exists."""
-    TMP_DIR.mkdir(exist_ok=True)
+    """Ensure .tmp directory exists. Delegates to DataManager."""
+    _dm.ensure_tmp_dir()
 
 
 def load_leads() -> List[Dict]:
     """Load existing leads from file."""
-    if LEADS_FILE.exists():
-        with open(LEADS_FILE, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return []
+    return _dm.load_leads()
 
 
 def save_leads(leads: List[Dict]):
     """Save leads to file."""
-    ensure_tmp_dir()
-    with open(LEADS_FILE, 'w', encoding='utf-8') as f:
-        json.dump(leads, f, indent=2, default=str)
+    _dm.save_leads(leads)
 
 
 def add_lead(
@@ -55,10 +66,10 @@ def add_lead(
     leads = load_leads()
     
     # Check for duplicate by domain
-    domain = website.lower().replace('https://', '').replace('http://', '').replace('www.', '').split('/')[0]
+    domain = extract_domain_from_url(website)
     
     existing_domains = [
-        lead['website'].lower().replace('https://', '').replace('http://', '').replace('www.', '').split('/')[0]
+        extract_domain_from_url(lead['website'])
         for lead in leads
     ]
     

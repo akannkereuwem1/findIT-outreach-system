@@ -1,16 +1,33 @@
 """
 Template Renderer - Render personalized email templates
 Execution Layer - Deterministic template rendering
+
+Refactored: sender info now provided by shared.ConfigManager instead of
+inline os.getenv calls.
 """
 
+import sys
 import os
+import io
 import re
 from pathlib import Path
 from typing import Dict, Optional
-from dotenv import load_dotenv
 
-# Load environment variables
-load_dotenv()
+# Fix Windows console encoding for emoji support (only once)
+if sys.platform == 'win32' and not os.environ.get('_ENCODING_FIXED'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+        os.environ['_ENCODING_FIXED'] = '1'
+    except (AttributeError, io.UnsupportedOperation):
+        pass
+
+# Add execution directory to path so shared/ is importable when running directly
+sys.path.insert(0, str(Path(__file__).parent))
+
+from shared.config_manager import ConfigManager
+
+_cfg = ConfigManager()
 
 # Email Templates
 TEMPLATES = {
@@ -86,14 +103,8 @@ To opt out of future emails, reply with "unsubscribe"."""
 
 
 def get_sender_info() -> Dict[str, str]:
-    """Get sender information from environment variables."""
-    return {
-        "SENDER_NAME": os.getenv("SENDER_NAME", "[Your Name]"),
-        "SENDER_EMAIL": os.getenv("SENDER_EMAIL", "[your-email@example.com]"),
-        "SENDER_PHONE": os.getenv("SENDER_PHONE", "[Your Phone]"),
-        "SENDER_LINKEDIN": os.getenv("SENDER_LINKEDIN", "[Your LinkedIn URL]"),
-        "SENDER_PORTFOLIO": os.getenv("SENDER_PORTFOLIO", "[Your Portfolio URL]"),
-    }
+    """Get sender information from ConfigManager (sourced from .env)."""
+    return _cfg.get_sender_info()
 
 
 def render_template(

@@ -4,53 +4,59 @@ Execution Layer - Find HR/hiring contacts at target companies
 
 NOTE: This script provides a framework for contact management.
 Actual contact extraction depends on available data sources.
+
+Refactored: uses shared.DataManager and shared.validators.
+Removed local duplicates: ensure_tmp_dir, load_contacts, save_contacts, load_leads, validate_email.
 """
 
-import json
-import re
+import sys
+import os
+import io
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 
-# Paths
-BASE_DIR = Path(__file__).parent.parent
-TMP_DIR = BASE_DIR / ".tmp"
-CONTACTS_FILE = TMP_DIR / "contacts.json"
-LEADS_FILE = TMP_DIR / "leads.json"
+# Fix Windows console encoding for emoji support (only once)
+if sys.platform == 'win32' and not os.environ.get('_ENCODING_FIXED'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+        os.environ['_ENCODING_FIXED'] = '1'
+    except (AttributeError, io.UnsupportedOperation):
+        pass
+
+# Add execution directory to path so shared/ is importable when running directly
+sys.path.insert(0, str(Path(__file__).parent))
+
+from shared.data_manager import DataManager
+from shared.validators import validate_email_format, extract_domain_from_url
+
+_dm = DataManager()
 
 
 def ensure_tmp_dir():
-    """Ensure .tmp directory exists."""
-    TMP_DIR.mkdir(exist_ok=True)
+    """Ensure .tmp directory exists. Delegates to DataManager."""
+    _dm.ensure_tmp_dir()
 
 
 def load_contacts() -> List[Dict]:
     """Load existing contacts from file."""
-    if CONTACTS_FILE.exists():
-        with open(CONTACTS_FILE, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return []
+    return _dm.load_contacts()
 
 
 def save_contacts(contacts: List[Dict]):
     """Save contacts to file."""
-    ensure_tmp_dir()
-    with open(CONTACTS_FILE, 'w', encoding='utf-8') as f:
-        json.dump(contacts, f, indent=2, default=str)
+    _dm.save_contacts(contacts)
 
 
 def load_leads() -> List[Dict]:
     """Load leads from file."""
-    if LEADS_FILE.exists():
-        with open(LEADS_FILE, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return []
+    return _dm.load_leads()
 
 
 def validate_email(email: str) -> bool:
-    """Validate email format."""
-    pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
-    return bool(re.match(pattern, email))
+    """Validate email format. Delegates to shared validators."""
+    return validate_email_format(email)
 
 
 def add_contact(
@@ -197,7 +203,7 @@ def generate_generic_contact(company: Dict) -> Dict:
     using careers@domain pattern.
     """
     website = company.get('website', '')
-    domain = website.lower().replace('https://', '').replace('http://', '').replace('www.', '').split('/')[0]
+    domain = extract_domain_from_url(website)
     
     return {
         "company_name": company['company_name'],
