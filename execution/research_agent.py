@@ -17,6 +17,8 @@ Usage:
 import os
 import re
 import json
+import sys
+import io
 import time
 import requests
 from pathlib import Path
@@ -24,6 +26,20 @@ from typing import Dict, List, Optional, Tuple
 from datetime import datetime
 from urllib.parse import urlparse, quote_plus
 from dotenv import load_dotenv
+
+# Fix Windows console encoding for emoji support (only once)
+if sys.platform == 'win32' and not os.environ.get('_ENCODING_FIXED'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+        os.environ['_ENCODING_FIXED'] = '1'
+    except (AttributeError, io.UnsupportedOperation):
+        pass  # Not supported in this Python version
+
+try:
+    from googlesearch import search
+except ImportError:
+    search = None
 
 # Load environment
 env_path = Path(__file__).parent.parent / ".env"
@@ -56,42 +72,61 @@ class CompanyResearchAgent:
         })
     
     # =========================================================================
-    # GOOGLE SEARCH (Primary Method)
+    # GOOGLE SEARCH (Primary Method) -> USING googlesearch-python
     # =========================================================================
     
     def google_search(self, query: str, num_results: int = 10) -> List[Dict]:
         """
-        Search Google for companies matching query.
-        Uses Google Custom Search API if available, falls back to scraping.
+        Search for companies matching query.
+        Uses googlesearch-python to bypass API limits if possible.
         """
-        if not self.api_key:
-            print("[WARNING] No GOOGLE_API_KEY found. Using fallback method.")
+        if search is None:
+            print("[ERROR] googlesearch-python not installed. Use 'pip install googlesearch-python'")
             return self._fallback_search(query)
-        
-        # Use Google Custom Search JSON API
-        url = "https://www.googleapis.com/customsearch/v1"
-        params = {
-            "key": self.api_key,
-            "cx": GOOGLE_CSE_ID or "a1b2c3d4e5f6g7h8i",  # Default CSE
-            "q": query,
-            "num": min(num_results, 10)  # API limit is 10 per request
-        }
+            
+        print(f"[SEARCH] Google (via library): {query}")
         
         try:
-            response = self.session.get(url, params=params, timeout=10)
+            results = []
+            # Use 'advanced=True' to get title/description
+            g_results = search(query, num_results=num_results, advanced=True)
             
-            if response.status_code == 200:
-                data = response.json()
-                return self._parse_google_results(data.get("items", []))
-            elif response.status_code == 403:
-                print("[ERROR] Google API quota exceeded or invalid key")
+            # Since g_results is a generator, we must iterate with error handling
+            count = 0
+            for r in g_results:
+                try:
+                    url = r.url
+                    title = r.title
+                    snippet = r.description
+                    
+                    # Extract domain
+                    domain = self._extract_domain(url)
+                    if not domain:
+                        continue
+                    
+                    # Try to extract company name from title
+                    company_name = self._extract_company_name(title, domain)
+                    
+                    results.append({
+                        "company_name": company_name,
+                        "website": f"https://{domain}",
+                        "snippet": snippet,
+                        "source_url": url,
+                        "source": "google_search_lib"
+                    })
+                    count += 1
+                    if count >= num_results: break
+                except Exception as e:
+                    continue  # Skip bad results
+            
+            if not results:
+                print(f"[WARNING] No results found for '{query}'. Trying fallback.")
                 return self._fallback_search(query)
-            else:
-                print(f"[ERROR] Google API returned {response.status_code}")
-                return []
                 
+            return results
+            
         except Exception as e:
-            print(f"[ERROR] Google search failed: {e}")
+            print(f"[ERROR] Google search library failed: {e}")
             return self._fallback_search(query)
     
     def _parse_google_results(self, items: List[Dict]) -> List[Dict]:
@@ -214,7 +249,19 @@ class CompanyResearchAgent:
             # Abuja-based
             {"name": "Ventures Platform", "website": "https://venturesplatform.com", "industry": "Finance", "location": "Abuja"},
             {"name": "Dot Learn", "website": "https://dotlearn.io", "industry": "Tech", "location": "Abuja"},
+            {"name": "Thrive Agric", "website": "https://thriveagric.com", "industry": "AgriTech", "location": "Abuja"},
+            {"name": "FlexiSAF", "website": "https://flexisaf.com", "industry": "EdTech", "location": "Abuja"},
+            {"name": "eHealth Africa", "website": "https://ehealthafrica.org", "industry": "HealthCare", "location": "Abuja"},
+            {"name": "Civic Hive", "website": "https://civichive.org", "industry": "Tech", "location": "Abuja"},
+            {"name": "TechSpecialist", "website": "https://techspecialistlimited.com", "industry": "Tech", "location": "Abuja"},
             
+            # Uyo-based
+            {"name": "RootHub", "website": "https://theroothub.com", "industry": "Tech", "location": "Uyo"},
+            {"name": "Start Innovation Hub", "website": "https://startinnovationhub.com", "industry": "Tech", "location": "Uyo"},
+            {"name": "KodeHauz", "website": "https://kodehauz.com", "industry": "Tech", "location": "Uyo"},
+            {"name": "Codekago", "website": "https://codekago.com", "industry": "Tech", "location": "Uyo"},
+            {"name": "Braintem", "website": "https://braintem.org", "industry": "Tech", "location": "Uyo"},
+
             # Others
             {"name": "Eden Life", "website": "https://edenlife.ng", "industry": "Tech", "location": "Lagos"},
             {"name": "Shuttlers", "website": "https://shuttlers.ng", "industry": "Tech", "location": "Lagos"},

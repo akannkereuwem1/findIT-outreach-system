@@ -330,7 +330,7 @@ def verify_pending_contacts():
     contacts = load_contacts()
     pending = [c for c in contacts if c.get('status') == 'pending']
     
-    print(f"\n📧 Verifying {len(pending)} pending contacts...")
+    print(f"\n[Verifying {len(pending)} pending contacts...]")
     print("="*50)
     
     # Check balance first
@@ -358,28 +358,28 @@ def verify_pending_contacts():
             
             if status == 'valid':
                 update_contact_confidence(email, 'high', 'verified')
-                print(f"   ✅ VALID - High confidence")
+                print(f"   [VALID] High confidence")
                 verified += 1
             elif status == 'catch_all':
                 update_contact_confidence(email, 'medium', 'catch_all')
-                print(f"   ⚠️  CATCH-ALL - Medium confidence (may work)")
+                print(f"   [CATCH-ALL] Medium confidence (may work)")
                 verified += 1
             elif status == 'invalid':
                 update_contact_confidence(email, 'low', 'invalid')
-                print(f"   ❌ INVALID - Marked as low confidence")
+                print(f"   [INVALID] Marked as low confidence")
                 failed += 1
             else:
                 update_contact_confidence(email, 'medium', 'unknown')
-                print(f"   ❓ UNKNOWN - Medium confidence")
+                print(f"   [UNKNOWN] Medium confidence")
                 verified += 1
         else:
-            print(f"   ⚠️  Verification error: {result.get('error', 'Unknown')}")
+            print(f"   [WARNING] Verification error: {result.get('error', 'Unknown')}")
             failed += 1
         
         time.sleep(2)  # Rate limiting
     
     print("\n" + "="*50)
-    print(f"Verification Complete: ✅ {verified} verified, ❌ {failed} failed")
+    print(f"Verification Complete: {verified} verified, {failed} failed")
     return {"verified": verified, "failed": failed}
 
 

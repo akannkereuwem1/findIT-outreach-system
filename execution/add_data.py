@@ -35,7 +35,7 @@ def add_company_interactive():
         source="manual"
     )
     
-    print(f"\n✅ Company added: {name}")
+    print(f"\n[SUCCESS] Company added: {name}")
     
     # Offer to add contact
     add_contact_now = input("\nAdd a contact for this company? (y/n) [y]: ").strip().lower()
@@ -69,7 +69,7 @@ def add_contact_for_company(company_name: str = None):
         email_confidence=confidence
     )
     
-    print(f"\n✅ Contact added: {contact_email}")
+    print(f"\n[SUCCESS] Contact added: {contact_email}")
 
 
 def bulk_add_nigerian_companies():
@@ -106,7 +106,7 @@ def bulk_add_nigerian_companies():
         {"company_name": "Payant", "industry": "Finance", "location": "Abuja", "website": "https://payant.ng"},
     ]
     
-    print(f"\n📦 Adding {len(companies)} Nigerian tech companies...")
+    print(f"\n[Adding {len(companies)} Nigerian tech companies...]")
     
     added = 0
     for company in companies:
@@ -120,7 +120,7 @@ def bulk_add_nigerian_companies():
         if result.get("status") == "added":
             added += 1
     
-    print(f"\n✅ Added {added} new companies!")
+    print(f"\n[SUCCESS] Added {added} new companies!")
     return added
 
 
@@ -139,7 +139,7 @@ def generate_generic_contacts():
         if lead['company_name'].lower() not in companies_with_contacts
     ]
     
-    print(f"\n🔍 Found {len(companies_without)} companies without contacts")
+    print(f"\n[Found {len(companies_without)} companies without contacts]")
     
     if not companies_without:
         print("All companies have contacts!")
@@ -166,7 +166,7 @@ def generate_generic_contacts():
             if result.get("status") == "added":
                 added += 1
     
-    print(f"\n✅ Generated {added} contacts!")
+    print(f"\n[SUCCESS] Generated {added} contacts!")
 
 
 def show_menu():
@@ -178,7 +178,7 @@ def show_menu():
     leads = get_leads_summary()
     contacts = get_contacts_summary()
     
-    print(f"\n📊 Current: {leads['total_leads']} companies, {contacts['total_contacts']} contacts")
+    print(f"\n[Current] {leads['total_leads']} companies, {contacts['total_contacts']} contacts")
     print(f"   Pending to email: {contacts['by_status'].get('pending', 0)}")
     
     print("\n Options:")

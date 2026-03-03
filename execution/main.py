@@ -13,8 +13,19 @@ import argparse
 import json
 import sys
 import time
+import io
+import os
 from datetime import datetime
 from pathlib import Path
+
+# Fix Windows console encoding for emoji support (only once)
+if sys.platform == 'win32' and not os.environ.get('_ENCODING_FIXED'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+        os.environ['_ENCODING_FIXED'] = '1'
+    except (AttributeError, io.UnsupportedOperation):
+        pass  # Not supported in this Python version
 
 # Add execution directory to path
 sys.path.insert(0, str(Path(__file__).parent))
@@ -46,14 +57,14 @@ def show_status():
     
     # Rate limit status
     rate_status = rate_limiter.get_status()
-    print(f"\n📊 Rate Limits:")
+    print(f"\n[Rate Limits]")
     print(f"   Daily:  {rate_status['daily_sent']}/10 sent ({rate_status['daily_remaining']} remaining)")
     print(f"   Hourly: {rate_status['hourly_sent']}/5 sent ({rate_status['hourly_remaining']} remaining)")
-    print(f"   Can send now: {'✅ Yes' if rate_status['can_send_now'] else '❌ No'}")
+    print(f"   Can send now: {'Yes' if rate_status['can_send_now'] else 'No'}")
     
     # Leads summary
     leads_summary = get_leads_summary()
-    print(f"\n🏢 Leads (Companies):")
+    print(f"\n[Leads - Companies]")
     print(f"   Total: {leads_summary['total_leads']}")
     if leads_summary['by_industry']:
         print(f"   By Industry: {leads_summary['by_industry']}")
@@ -62,7 +73,7 @@ def show_status():
     
     # Contacts summary
     contacts_summary = get_contacts_summary()
-    print(f"\n👤 Contacts:")
+    print(f"\n[Contacts]")
     print(f"   Total: {contacts_summary['total_contacts']}")
     if contacts_summary['by_confidence']:
         print(f"   By Confidence: {contacts_summary['by_confidence']}")
@@ -71,7 +82,7 @@ def show_status():
     
     # Pending contacts
     pending = get_pending_contacts()
-    print(f"\n📧 Ready to Email: {len(pending)} contacts")
+    print(f"\n[Ready to Email] {len(pending)} contacts")
     
     # Compliance
     if pending:
@@ -83,7 +94,7 @@ def show_status():
 
 def seed_data():
     """Seed sample data for testing."""
-    print("\n🌱 Seeding sample data...")
+    print("\n[Seeding sample data...]")
     ensure_tmp_dir()
     
     print("\n--- Companies ---")
@@ -92,7 +103,7 @@ def seed_data():
     print("\n--- Contacts ---")
     seed_sample_contacts()
     
-    print("\n✅ Sample data seeded successfully!")
+    print("\n[SUCCESS] Sample data seeded successfully!")
     print("Run 'python main.py status' to see the data.")
 
 
@@ -113,7 +124,7 @@ def run_outreach_campaign(dry_run: bool = False, max_emails: int = None):
     
     # Get pending contacts
     pending = get_pending_contacts()
-    print(f"\n📋 Found {len(pending)} pending contacts")
+    print(f"\n[Found {len(pending)} pending contacts]")
     
     if not pending:
         print("No pending contacts. Run 'python main.py seed' to add sample data.")
@@ -121,7 +132,7 @@ def run_outreach_campaign(dry_run: bool = False, max_emails: int = None):
     
     # Filter for compliant contacts
     compliant, rejected = filter_compliant_contacts(pending)
-    print(f"✅ {len(compliant)} compliant, ❌ {len(rejected)} rejected")
+    print(f"{len(compliant)} compliant, {len(rejected)} rejected")
     
     if rejected:
         print("\nRejected contacts:")
@@ -140,7 +151,7 @@ def run_outreach_campaign(dry_run: bool = False, max_emails: int = None):
         max_emails if max_emails else 999
     )
     
-    print(f"\n📤 Will attempt to send {available_sends} email(s)")
+    print(f"\n[Will attempt to send {available_sends} email(s)]")
     
     if available_sends == 0:
         print("Rate limit reached. Try again later.")
@@ -195,9 +206,9 @@ def run_outreach_campaign(dry_run: bool = False, max_emails: int = None):
     print("\n" + "="*50)
     print("  CAMPAIGN SUMMARY")
     print("="*50)
-    print(f"  ✅ Sent: {results['sent']}")
-    print(f"  ❌ Failed: {results['failed']}")
-    print(f"  ⏭️  Skipped: {results['skipped']}")
+    print(f"  Sent: {results['sent']}")
+    print(f"  Failed: {results['failed']}")
+    print(f"  Skipped: {results['skipped']}")
     print("="*50)
 
 
@@ -226,7 +237,7 @@ def send_to_one(email: str, dry_run: bool = False):
         print("Add the contact first using extract_contacts.py")
         return
     
-    print(f"\n📧 Sending to: {contact['contact_name']} at {contact['company_name']}")
+    print(f"\n[Sending to: {contact['contact_name']} at {contact['company_name']}]")
     
     result = send_single_email(
         recipient_email=contact['contact_email'],

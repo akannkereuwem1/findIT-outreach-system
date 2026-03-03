@@ -5,7 +5,7 @@
     "framework": "DOE (Directive-Orchestration-Execution)"
   },
   "targets": {
-    "geographic_locations": ["Lagos", "Abuja", "Uyo"],
+    "geographic_locations": ["Lagos", "Abuja","Uyo"],
     "country": "Nigeria",
     "industries": ["Tech", "Finance", "HealthCare", "AI"],
     "role_type": "Software Engineering Internship"

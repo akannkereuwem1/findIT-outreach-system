@@ -23,7 +23,7 @@ def quick_send():
     """Send all pending emails quickly."""
     pending = get_pending_contacts()
     
-    print(f"\n📧 Sending to {len(pending)} pending contacts...")
+    print(f"\n[Sending to {len(pending)} pending contacts...]")
     print("="*50)
     
     for i, contact in enumerate(pending):
@@ -45,12 +45,12 @@ def quick_send():
         )
         
         if result['status'] == 'sent':
-            print(f"   ✅ SENT")
+            print(f"   [SENT]")
             update_contact_status(email, 'contacted')
         elif result['status'] == 'skipped':
-            print(f"   ⏭️ SKIPPED: {result.get('reason')}")
+            print(f"   [SKIPPED] {result.get('reason')}")
         else:
-            print(f"   ❌ FAILED: {result.get('error')}")
+            print(f"   [FAILED] {result.get('error')}")
     
     print("\n" + "="*50)
     print("Quick send complete!")

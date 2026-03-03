@@ -405,7 +405,65 @@ Maintain comprehensive, up-to-date system documentation for maintainability, com
 
 ---
 
-# 12. Suggested Tech Stack (Low Cost)
+# 12. Telegram Interface Agent
+
+## Name
+
+TelegramBotAgent
+
+## Status
+
+**✅ IMPLEMENTED** - `execution/telegram_bot.py`
+
+## Purpose
+
+Provide a secure, menu-driven Telegram interface for the Orchestrator Agent.
+
+## Responsibilities
+
+* Authenticate users via `ALLOWED_USER_ID` in `.env`
+* Route commands to execution scripts (no business logic)
+* Run long-running tasks in subprocesses
+* Provide async feedback and status updates
+* Support emergency halt via `/stop`
+* Offer context-aware follow-up actions
+
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| `/start` | Show main menu |
+| `/help` | Display help |
+| `/status` | System status |
+| `/find` | Find companies |
+| `/extract` | Extract contacts |
+| `/send` | Send emails |
+| `/stop` | Emergency halt |
+
+## Execution
+
+```bash
+python execution/telegram_bot.py              # Run the bot
+python execution/telegram_bot.py --test       # Test configuration
+```
+
+## Security
+
+* Single authorized user only (`ALLOWED_USER_ID`)
+* Silent rejection of unauthorized access
+* Process isolation via subprocesses
+* Graceful timeout handling
+
+## Configuration (.env)
+
+```
+TELEGRAM_BOT_TOKEN=your-bot-token
+ALLOWED_USER_ID=your-telegram-user-id
+```
+
+---
+
+# 13. Suggested Tech Stack (Low Cost)
 
 Backend:
 
@@ -428,7 +486,7 @@ Hosting:
 
 ---
 
-# 13. Folder Structure (DOE Implementation)
+# 14. Folder Structure (DOE Implementation)
 
 ```
 /findme_automation
@@ -439,11 +497,13 @@ Hosting:
 │   ├── 03_email_templates.md             # Email template management
 │   ├── 04_send_outreach.md               # SMTP sending process
 │   ├── 05_compliance_logging.md          # Compliance & tracking
-│   └── 06_documentation_agent.md         # Documentation maintenance
+│   ├── 06_documentation_agent.md         # Documentation maintenance
+│   └── 07_telegram_interface.md          # Telegram bot protocols
 │
 ├── execution/                            # Layer 3 - Scripts (Doing the work)
 │   ├── main.py                          # Main orchestration entry point
 │   ├── research_agent.py                # ✅ Auto company discovery
+│   ├── telegram_bot.py                  # ✅ Telegram interface bot
 │   ├── send_email.py                    # SMTP email sender with compliance
 │   ├── logger.py                        # Compliance logging & audit trails
 │   ├── rate_limiter.py                  # Email rate limiting (10/day, 5/hour)
@@ -472,7 +532,7 @@ Hosting:
 
 ---
 
-# 14. Rate Limiting Policy
+# 15. Rate Limiting Policy
 
 Phase 1 (Warm-up):
 
@@ -489,7 +549,7 @@ Never:
 
 ---
 
-# 15. Risk Mitigation Checklist
+# 16. Risk Mitigation Checklist
 
 * SPF, DKIM, DMARC configured
 * Use custom domain email (not free Gmail long term)
@@ -500,7 +560,7 @@ Never:
 
 ---
 
-# 16. Execution Flow (DOE Sequence)
+# 17. Execution Flow (DOE Sequence)
 
 1. OrchestratorAgent receives input
 2. CompanyResearchAgent returns candidate list
@@ -514,7 +574,7 @@ Never:
 
 ---
 
-# 17. Success Metrics
+# 18. Success Metrics
 
 * Email deliverability rate > 85%
 * Bounce rate < 5%
