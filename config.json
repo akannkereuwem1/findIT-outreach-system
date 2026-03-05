@@ -11,7 +11,7 @@
     "role_type": "Software Engineering Internship"
   },
   "rate_limits": {
-    "daily_email_limit": 10,
+    "daily_email_limit": 15,
     "hourly_email_limit": 5,
     "min_delay_between_emails_seconds": 120
   },

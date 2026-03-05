@@ -39,6 +39,11 @@ try:
 except ImportError:
     search = None
 
+try:
+    from duckduckgo_search import DDGS
+except ImportError:
+    DDGS = None
+
 # Add execution directory to path so shared/ is importable when running directly
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -161,34 +166,34 @@ class CompanyResearchAgent:
         """Fallback search using DuckDuckGo (no API key needed)."""
         print(f"[FALLBACK] Using DuckDuckGo for: {query}")
         
-        url = f"https://html.duckduckgo.com/html/?q={quote_plus(query)}"
+        if DDGS is None:
+            print("[ERROR] duckduckgo-search not installed. Use 'pip install duckduckgo-search'")
+            return []
         
         try:
-            response = self.session.get(url, timeout=10)
-            if response.status_code == 200:
-                return self._parse_duckduckgo_results(response.text)
+            with DDGS() as ddgs:
+                results = list(ddgs.text(query, max_results=10))
+                return self._parse_ddgs_results(results)
         except Exception as e:
-            print(f"[ERROR] Fallback search failed: {e}")
-        
-        return []
+            print(f"[ERROR] DuckDuckGo search failed: {e}")
+            return []
     
-    def _parse_duckduckgo_results(self, html: str) -> List[Dict]:
-        """Parse DuckDuckGo HTML results."""
+    def _parse_ddgs_results(self, results: List[Dict]) -> List[Dict]:
+        """Parse results from duckduckgo-search library."""
         companies = []
         
-        # Simple regex to find result links
-        pattern = r'href="//duckduckgo.com/l/\?uddg=(https?[^"&]+)'
-        matches = re.findall(pattern, html)
-        
-        for url in matches[:10]:
-            from urllib.parse import unquote
-            url = unquote(url)
-            domain = self._extract_domain(url)
+        for r in results:
+            url = r.get("href", "")
+            title = r.get("title", "")
+            snippet = r.get("body", "")
             
+            domain = self._extract_domain(url)
             if domain and self._is_likely_company_site(domain):
                 companies.append({
-                    "company_name": self._domain_to_name(domain),
+                    "company_name": self._extract_company_name(title, domain),
                     "website": f"https://{domain}",
+                    "snippet": snippet,
+                    "source_url": url,
                     "source": "duckduckgo_search"
                 })
         
@@ -272,6 +277,32 @@ class CompanyResearchAgent:
             {"name": "Lenco", "website": "https://lenco.co", "industry": "Finance", "location": "Lagos"},
             {"name": "Bloc", "website": "https://tryduplo.com", "industry": "Finance", "location": "Lagos"},
             {"name": "Seerbit", "website": "https://seerbit.com", "industry": "Finance", "location": "Lagos"},
+            
+            # Nigerian Banks (Traditional + Digital)
+            {"name": "Access Bank", "website": "https://accessbankplc.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "GTBank (Guaranty Trust)", "website": "https://gtbank.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "Zenith Bank", "website": "https://zenithbank.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "First Bank of Nigeria", "website": "https://firstbanknigeria.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "UBA (United Bank for Africa)", "website": "https://ubagroup.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "Fidelity Bank", "website": "https://fidelitybank.ng", "industry": "Banking", "location": "Lagos"},
+            {"name": "Sterling Bank", "website": "https://sterling.ng", "industry": "Banking", "location": "Lagos"},
+            {"name": "Stanbic IBTC", "website": "https://stanbicibtc.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "Ecobank Nigeria", "website": "https://ecobank.com/ng", "industry": "Banking", "location": "Lagos"},
+            {"name": "FCMB", "website": "https://fcmb.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "Wema Bank (ALAT)", "website": "https://wemabank.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "Union Bank", "website": "https://unionbankng.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "Polaris Bank", "website": "https://polarisbanklimited.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "Keystone Bank", "website": "https://keystonebankng.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "Heritage Bank", "website": "https://hfrn.com.ng", "industry": "Banking", "location": "Lagos"},
+            {"name": "Providus Bank", "website": "https://providusbank.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "Titan Trust Bank", "website": "https://titantrustbank.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "Globus Bank", "website": "https://globusbank.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "SunTrust Bank", "website": "https://suntrustng.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "Jaiz Bank", "website": "https://jaizbankplc.com", "industry": "Banking", "location": "Abuja"},
+            {"name": "Parallex Bank", "website": "https://parallexbank.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "Kuda Bank", "website": "https://kuda.com", "industry": "Banking", "location": "Lagos"},
+            {"name": "VBank (VFD Microfinance)", "website": "https://vbank.ng", "industry": "Banking", "location": "Lagos"},
+            {"name": "Rubies Bank", "website": "https://rubiesbank.com", "industry": "Banking", "location": "Lagos"},
         ]
         
         for startup in nigerian_startups:
@@ -295,6 +326,7 @@ class CompanyResearchAgent:
         
         # This would normally scrape, but we'll return known active employers
         # to avoid ToS issues with actual scraping
+        # Banks are already in the curated list - only fintech/tech employers here
         known_employers = [
             {"name": "SeamlessHR", "website": "https://seamlesshr.com", "industry": "Tech"},
             {"name": "Moniepoint", "website": "https://moniepoint.com", "industry": "Finance"},
@@ -303,9 +335,9 @@ class CompanyResearchAgent:
             {"name": "TeamApt", "website": "https://teamapt.com", "industry": "Finance"},
             {"name": "Softcom", "website": "https://softcom.ng", "industry": "Tech"},
             {"name": "Seamfix", "website": "https://seamfix.com", "industry": "Tech"},
-            {"name": "Wema Bank", "website": "https://alat.ng", "industry": "Finance"},
-            {"name": "Access Bank", "website": "https://accessbankplc.com", "industry": "Finance"},
-            {"name": "GTBank", "website": "https://gtbank.com", "industry": "Finance"},
+            {"name": "Opay", "website": "https://opay.ng", "industry": "Finance"},
+            {"name": "PalmPay", "website": "https://palmpay.ng", "industry": "Finance"},
+            {"name": "Fairmoney", "website": "https://fairmoney.ng", "industry": "Finance"},
         ]
         
         companies = []
@@ -393,6 +425,11 @@ class CompanyResearchAgent:
                 f"fintech companies {loc}",
                 f"payment companies Nigeria",
                 f"neobanks {loc}",
+            ],
+            "Banking": [
+                f"banks in Nigeria careers",
+                f"Nigerian commercial banks",
+                f"digital banks Nigeria",
             ],
             "Tech": [
                 f"software companies {loc}",
