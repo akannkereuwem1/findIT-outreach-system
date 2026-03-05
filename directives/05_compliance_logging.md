@@ -63,6 +63,34 @@ Track all responses received:
 - `execution/logger.py` - Core logging functions
 - `execution/compliance_check.py` - Pre-send validation
 
+## Google Sheets Integration
+
+All sent emails are automatically logged to Google Sheets for real-time tracking.
+
+### Setup Requirements
+1. Google Cloud project with Sheets API enabled
+2. Service account JSON key in `credentials/`
+3. `GOOGLE_SHEET_ID` in `.env`
+4. Sheet shared with service account email (Editor access)
+
+### Logged Data
+- Company name and website
+- Industry classification
+- Contact email and name
+- Template used and subject line
+- Timestamp and status
+- Error messages (if failed)
+
+### Commands
+- `sync-sheets`: Bulk sync all sent_log.json history
+- `sheets-status`: Check connection and row count
+
+### Graceful Degradation
+If Google Sheets is not configured:
+- System continues to function normally
+- Local logging (sent_log.json) remains active
+- No errors thrown - sheets logging silently skipped
+
 ## Daily Operations
 
 ### Morning Check

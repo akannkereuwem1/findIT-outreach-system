@@ -68,6 +68,10 @@ python execution/main.py send
 | `python execution/main.py send --force --batch` | Send all pending, bypass rate limits (replaces quick_send.py) |
 | `python execution/research_agent.py auto` | **Auto-discover new companies** |
 | `python execution/add_data.py` | Add companies manually |
+| `python execution/main.py send --industry INDUSTRY` | Filter emails by industry (Banking, Finance, Tech, etc.) |
+| `python execution/main.py pipeline --industry INDUSTRY` | Full pipeline: research → extract → send |
+| `python execution/main.py sync-sheets` | Sync sent_log.json to Google Sheets |
+| `python execution/main.py sheets-status` | Check Google Sheets connection status |
 
 ### Finding Companies (Automated)
 
@@ -84,6 +88,44 @@ python execution/research_agent.py auto --industry HealthCare
 
 # Check current database
 python execution/research_agent.py status
+```
+
+### Google Sheets Integration
+
+Track all outreach in a Google Sheet with real-time logging.
+
+**Setup:**
+1. Go to [Google Cloud Console](https://console.cloud.google.com/)
+2. Create project → Enable Google Sheets API
+3. Create Service Account → Download JSON key
+4. Save key as `credentials/google_service_account.json`
+5. Create a Google Sheet → Share with service account email (Editor)
+6. Add to `.env`:
+   ```
+   GOOGLE_SHEET_ID=your-sheet-id-from-url
+   GOOGLE_SERVICE_ACCOUNT_JSON=credentials/google_service_account.json
+   ```
+
+**Commands:**
+```bash
+python execution/main.py sheets-status   # Check connection
+python execution/main.py sync-sheets     # Sync all history to sheet
+```
+
+**Sheet Structure:**
+- **Outreach Log** tab: Company, Website, Industry, Email, Status, Date
+- **Summary** tab: Total sent, by-industry breakdown, response rate
+
+### Full Pipeline (Research → Extract → Send)
+
+Run the complete outreach workflow in one command:
+
+```bash
+# Research 10 Banking companies, extract contacts, send 5 emails
+python execution/main.py pipeline --industry Banking --count 10 --max 5
+
+# Dry-run first
+python execution/main.py pipeline --industry Finance --count 20 --max 10 --dry-run
 ```
 
 ### Adding Companies (Manual)
@@ -125,8 +167,11 @@ findme_automation/
 │   ├── logger.py                # Audit logging
 │   ├── rate_limiter.py          # Rate limiting
 │   ├── render_template.py       # Email template rendering
+│   ├── sheets_logger.py         # Google Sheets integration
 │   └── snov_integration.py      # Snov.io API integration
 ├── directives/                  # SOPs (process documentation)
+├── credentials/                 # Google service account keys (git-ignored)
+│   └── google_service_account.json
 ├── .tmp/                        # Data storage (git-ignored)
 │   ├── leads.json               # Company database
 │   ├── contacts.json            # HR/recruiter emails

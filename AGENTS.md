@@ -152,6 +152,15 @@ python execution/research_agent.py status            # View database
 }
 ```
 
+**Supported Industries:**
+- Tech
+- Finance  
+- HealthCare
+- AI
+- Banking (24 Nigerian banks in curated list)
+- AgriTech
+- EdTech
+
 ---
 
 # 5. Validation Agent
@@ -313,17 +322,21 @@ GoogleSheetsLoggingAgent
 
 Maintain outreach tracking database.
 
-## Google Sheets Columns
+## Google Sheets Columns (Outreach Log tab)
 
-| Column         | Description             |
-| -------------- | ----------------------- |
-| Company Name   | Organization            |
-| Website        | URL                     |
-| Contact Email  | Email used              |
-| Source URL     | Where email was found   |
-| Date Contacted | Timestamp               |
-| Status         | Sent / Failed / Replied |
-| Notes          | Optional                |
+| Column         | Description                |
+| -------------- | -------------------------- |
+| Company Name   | Target company             |
+| Website        | Company URL                |
+| Industry       | Banking, Finance, Tech etc |
+| Contact Email  | Recipient email            |
+| Contact Name   | HR/Recruiter name          |
+| Source         | Where contact was found    |
+| Template Used  | Email template name        |
+| Subject        | Email subject line         |
+| Date Contacted | Timestamp                  |
+| Status         | Sent / Failed / Replied    |
+| Notes          | Errors or additional info  |
 
 ## Requirements
 
@@ -513,7 +526,10 @@ Hosting:
 │   ├── compliance_check.py              # Pre-send validation
 │   ├── snov_integration.py              # Email verification API
 │   ├── add_data.py                      # Interactive data entry
-│   └── quick_send.py                    # Utility for batch sending
+│   └── sheets_logger.py                 # ✅ Google Sheets integration
+│
+├── credentials/                          # Google service account keys
+│   └── google_service_account.json      # (git-ignored)
 │
 ├── .tmp/                                # Intermediate files (git-ignored)
 │   ├── leads.json                       # Company database (69 companies)
