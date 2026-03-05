@@ -153,6 +153,21 @@ def get_pending_contacts() -> List[Dict]:
     return [c for c in contacts if c.get('status') == 'pending']
 
 
+def get_pending_contacts_by_industry(industry: str) -> List[Dict]:
+    """Get pending contacts whose company belongs to the given industry."""
+    leads = load_leads()
+    industry_lower = industry.lower()
+    matching_companies = {
+        l["company_name"].lower()
+        for l in leads
+        if industry_lower in l.get("industry", "").lower()
+    }
+    return [
+        c for c in get_pending_contacts()
+        if c["company_name"].lower() in matching_companies
+    ]
+
+
 def get_contacts_for_company(company_name: str) -> List[Dict]:
     """Get all contacts for a specific company."""
     contacts = load_contacts()

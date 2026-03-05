@@ -46,6 +46,7 @@ from scrape_companies import load_leads, get_leads_summary, seed_sample_data
 from extract_contacts import (
     load_contacts,
     get_pending_contacts,
+    get_pending_contacts_by_industry,
     get_contacts_summary,
     seed_sample_contacts,
     update_contact_status,
@@ -117,7 +118,7 @@ def seed_data():
     print("Run 'python main.py status' to see the data.")
 
 
-def run_outreach_campaign(dry_run: bool = False, max_emails: int = None, force: bool = False, batch: bool = False):
+def run_outreach_campaign(dry_run: bool = False, max_emails: int = None, force: bool = False, batch: bool = False, industry: str = None):
     """
     Run the outreach campaign.
 
@@ -126,17 +127,24 @@ def run_outreach_campaign(dry_run: bool = False, max_emails: int = None, force: 
         max_emails: Maximum emails to send (default: daily limit).
         force:      If True, bypass rate limiting (manual override / quick-send mode).
         batch:      If True, send all pending contacts at once without confirmation.
+        industry:   If set, only send to contacts from companies in this industry.
     """
     print("\n" + "="*50)
     print("  INTERNSHIP OUTREACH CAMPAIGN")
     print("  " + datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     if dry_run:
         print("  [DRY RUN MODE]")
+    if industry:
+        print(f"  Industry filter: {industry}")
     print("="*50)
     
-    # Get pending contacts
-    pending = get_pending_contacts()
-    print(f"\n[Found {len(pending)} pending contacts]")
+    # Get pending contacts (optionally filtered by industry)
+    if industry:
+        pending = get_pending_contacts_by_industry(industry)
+        print(f"\n[Found {len(pending)} pending contacts in {industry}]")
+    else:
+        pending = get_pending_contacts()
+        print(f"\n[Found {len(pending)} pending contacts]")
     
     if not pending:
         print("No pending contacts. Run 'python main.py seed' to add sample data.")
@@ -260,9 +268,146 @@ def send_to_one(email: str, dry_run: bool = False):
         update_contact_status(email, 'contacted')
 
 
+def run_pipeline(industry: str, count: int = 10, max_emails: int = 5, dry_run: bool = False, force: bool = False):
+    """Full pipeline: research companies → extract contacts → send emails."""
+    print("\n" + "="*50)
+    print(f"  PIPELINE: {industry.upper()}")
+    print("  " + datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    if dry_run:
+        print("  [DRY RUN MODE]")
+    print("="*50)
+
+    # Step 1: Research
+    print(f"\n[Step 1/3] Researching {count} {industry} companies in Nigeria...")
+    from research_agent import research_agent
+    research_agent.auto_discover_and_add(count=count, industry=industry)
+
+    # Step 2: Extract contacts for this industry's companies via Snov.io
+    print(f"\n[Step 2/3] Extracting contacts for {industry} companies via Snov.io...")
+    leads = load_leads()
+    industry_leads = [l for l in leads if industry.lower() in l.get("industry", "").lower()]
+    print(f"  {len(industry_leads)} {industry} companies in database")
+
+    from snov_integration import find_contacts_for_company
+    from extract_contacts import add_contact
+    from shared.utils import extract_domain
+
+    contacts_found = 0
+    for lead in industry_leads:
+        domain = extract_domain(lead.get("website", ""))
+        if not domain:
+            continue
+        try:
+            snov_contacts = find_contacts_for_company(domain)
+            for sc in snov_contacts[:2]:  # max 2 contacts per company
+                result = add_contact(
+                    company_name=lead["company_name"],
+                    contact_name=sc.get("name") or "HR / Recruitment Team",
+                    contact_title=sc.get("position") or "HR Manager",
+                    contact_email=sc.get("email", ""),
+                    source="snov_io",
+                    email_confidence="high" if sc.get("email_status") == "valid" else "medium",
+                )
+                if result.get("status") == "added":
+                    contacts_found += 1
+        except Exception:
+            pass
+    print(f"  {contacts_found} new contacts added")
+
+    # Step 3: Send
+    print(f"\n[Step 3/3] Sending up to {max_emails} emails to {industry} contacts...")
+    run_outreach_campaign(
+        dry_run=dry_run,
+        max_emails=max_emails,
+        force=force,
+        batch=True,
+        industry=industry,
+    )
+
+
+def add_contact_and_log(email: str, lead: dict) -> bool:
+    """Helper: add a scraped email as a contact. Returns True if newly added."""
+    from extract_contacts import add_contact
+    result = add_contact(
+        company_name=lead.get("company_name", ""),
+        contact_name="HR / Recruitment Team",
+        contact_title="HR Manager",
+        contact_email=email,
+        source="website_scrape",
+        email_confidence="medium",
+    )
+    return result.get("status") == "added"
+
+
+def sync_sheets():
+    """Sync all sent_log.json history to Google Sheets and refresh the Summary tab."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    try:
+        from sheets_logger import SheetsLogger
+    except ImportError as exc:
+        print(f"[ERROR] Could not import sheets_logger: {exc}")
+        return
+
+    sl = SheetsLogger()
+    info = sl.status()
+
+    if not info.get("configured"):
+        print("\n[SHEETS] Not configured.")
+        print(info.get("reason", ""))
+        print("\nSetup steps:")
+        print("  1. console.cloud.google.com -> Enable Sheets API")
+        print("  2. Service Account -> download JSON key")
+        print("  3. Save as  credentials/google_service_account.json")
+        print("  4. Share your sheet with the service account email")
+        print("  5. Add GOOGLE_SHEET_ID to .env")
+        return
+
+    if not info.get("connected"):
+        print("[SHEETS] Could not connect — check credentials and sheet permissions.")
+        return
+
+    try:
+        print(f"\nSyncing to: {info['url']}")
+        result = sl.sync_from_log()
+        print(f"[LOG] Updating Summary tab...")
+        sl.update_summary()
+        print(f"\nDone: {result}")
+    except KeyboardInterrupt:
+        print("\n[SHEETS] Interrupted.")
+    except Exception as exc:
+        print(f"\n[SHEETS ERROR] {type(exc).__name__}: {exc}")
+
+
+def sheets_status():
+    """Show Google Sheets connection and configuration status."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    try:
+        from sheets_logger import SheetsLogger
+    except ImportError as exc:
+        print(f"[ERROR] Could not import sheets_logger: {exc}")
+        return
+
+    try:
+        sl = SheetsLogger()
+        info = sl.status()
+
+        print("\n" + "="*50)
+        print("  GOOGLE SHEETS STATUS")
+        print("="*50)
+        for k, v in info.items():
+            print(f"  {k:<20} {v}")
+        print("="*50)
+    except KeyboardInterrupt:
+        print("\n[SHEETS] Interrupted.")
+    except Exception as exc:
+        print(f"\n[SHEETS ERROR] {type(exc).__name__}: {exc}")
+
+
 def main():
     parser = argparse.ArgumentParser(description='Internship Outreach Automation')
-    parser.add_argument('command', choices=['status', 'seed', 'send', 'send-one'],
+    parser.add_argument('command',
+                       choices=['status', 'seed', 'send', 'send-one',
+                                'pipeline', 'sync-sheets', 'sheets-status'],
                        help='Command to run')
     parser.add_argument('--dry-run', action='store_true',
                        help='Run without actually sending emails')
@@ -272,6 +417,10 @@ def main():
                        help='Send all pending contacts without confirmation prompt')
     parser.add_argument('--max', type=int, default=None,
                        help='Maximum emails to send')
+    parser.add_argument('--industry', type=str, default=None,
+                       help='Filter by industry (e.g. Banking, FinTech, AI)')
+    parser.add_argument('--count', type=int, default=10,
+                       help='Number of companies to research (pipeline command)')
     parser.add_argument('email', nargs='?', default=None,
                        help='Email address (for send-one command)')
 
@@ -289,6 +438,19 @@ def main():
             max_emails=args.max,
             force=args.force,
             batch=args.batch,
+            industry=args.industry,
+        )
+    elif args.command == 'pipeline':
+        if not args.industry:
+            print("Error: --industry is required for pipeline")
+            print("Example: python main.py pipeline --industry Banking --count 10 --max 5")
+            return
+        run_pipeline(
+            industry=args.industry,
+            count=args.count,
+            max_emails=args.max or 5,
+            dry_run=args.dry_run,
+            force=args.force,
         )
     elif args.command == 'send-one':
         if not args.email:
@@ -296,6 +458,10 @@ def main():
             print("Usage: python main.py send-one email@example.com")
             return
         send_to_one(args.email, dry_run=args.dry_run)
+    elif args.command == 'sync-sheets':
+        sync_sheets()
+    elif args.command == 'sheets-status':
+        sheets_status()
 
 
 if __name__ == "__main__":
