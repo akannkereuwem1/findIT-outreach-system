@@ -84,6 +84,22 @@ def log_sent_email(
     _dm.save_sent_log(logs)
 
     print(f"[LOG] Email logged: {contact_email} ({status})")
+
+    # Auto-sync to Google Sheets (non-blocking — fails silently if not configured)
+    try:
+        from sheets_logger import get_sheets_logger
+        get_sheets_logger().log_email(
+            contact_email=contact_email,
+            company_name=company_name,
+            contact_name=contact_name,
+            template_used=template_used,
+            subject=subject,
+            status=status.capitalize(),
+            notes=error_message or "",
+        )
+    except Exception:
+        pass  # Sheets logging is best-effort
+
     return email_id
 
 

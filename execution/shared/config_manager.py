@@ -178,6 +178,22 @@ class ConfigManager:
             "allowed_user_id": os.getenv("ALLOWED_USER_ID"),
         }
 
+    # ------------------------------------------------------------------
+    # Google Sheets
+    # ------------------------------------------------------------------
+
+    def get_sheets_config(self) -> Dict[str, Optional[str]]:
+        """Return Google Sheets integration config."""
+        return {
+            "service_account_json": os.getenv(
+                "GOOGLE_SERVICE_ACCOUNT_JSON",
+                "credentials/google_service_account.json",
+            ),
+            "sheet_id": os.getenv("GOOGLE_SHEET_ID"),
+            "log_tab": os.getenv("GOOGLE_LOG_TAB", "Outreach Log"),
+            "summary_tab": os.getenv("GOOGLE_SUMMARY_TAB", "Summary"),
+        }
+
 
 # Module-level singleton
 _cm: Optional[ConfigManager] = None
