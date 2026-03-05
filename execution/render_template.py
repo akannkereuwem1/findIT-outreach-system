@@ -32,14 +32,14 @@ _cfg = ConfigManager()
 # Email Templates
 TEMPLATES = {
     "direct_application": {
-        "subject": "Software Engineering Intern - Eager to Contribute at {{COMPANY_NAME}}",
+        "subject": "SIWES Industrial Training Application - {{COMPANY_NAME}}",
         "body": """Dear {{RECIPIENT_NAME}},
 
-I'm a software engineering student actively seeking internship opportunities, and {{COMPANY_NAME}}'s work in {{COMPANY_INDUSTRY}} genuinely excites me. {{PERSONALIZATION}}
+I'm a software engineering student actively seeking a SIWES (Students Industrial Work Experience Scheme) Industrial Training placement, and {{COMPANY_NAME}}'s work in {{COMPANY_INDUSTRY}} genuinely excites me. {{PERSONALIZATION}}
 
-I bring hands-on experience with modern development practices, and I'm eager to contribute while learning from your engineering team.
+I bring hands-on experience with modern development practices, and I'm eager to contribute while learning from your engineering team during my IT period.
 
-Would you be open to a brief conversation about potential internship opportunities?
+Would you be open to a brief conversation about potential SIWES/IT placement opportunities?
 
 My portfolio: {{SENDER_PORTFOLIO}}
 LinkedIn: {{SENDER_LINKEDIN}}
@@ -55,12 +55,12 @@ To opt out of future emails, reply with "unsubscribe"."""
     },
     
     "referral_request": {
-        "subject": "Seeking Guidance - Software Engineering Internships at {{COMPANY_NAME}}",
+        "subject": "SIWES Industrial Training Inquiry - {{COMPANY_NAME}}",
         "body": """Dear {{RECIPIENT_NAME}},
 
 I hope this message finds you well. I'm reaching out because I'm passionate about {{COMPANY_INDUSTRY}} and impressed by {{COMPANY_NAME}}'s growth in Nigeria.
 
-I'm currently seeking software engineering internship opportunities and would greatly appreciate any guidance you could share about {{COMPANY_NAME}}'s internship program or the best way to apply.
+I'm currently seeking a SIWES (Students Industrial Work Experience Scheme) Industrial Training placement and would greatly appreciate any guidance you could share about {{COMPANY_NAME}}'s IT placement programme or the best way to apply.
 
 {{PERSONALIZATION}}
 
@@ -76,16 +76,16 @@ To opt out of future emails, reply with "unsubscribe"."""
     },
     
     "general_inquiry": {
-        "subject": "Software Engineering Internship Inquiry - {{COMPANY_NAME}}",
+        "subject": "SIWES Industrial Training Application - {{COMPANY_NAME}}",
         "body": """Dear {{RECIPIENT_NAME}},
 
-I am writing to inquire about software engineering internship opportunities at {{COMPANY_NAME}}.
+I am writing to inquire about SIWES (Students Industrial Work Experience Scheme) Industrial Training placement opportunities at {{COMPANY_NAME}}.
 
-As a developer with experience in building software solutions, I am drawn to {{COMPANY_NAME}}'s work in {{COMPANY_INDUSTRY}} and would welcome the chance to contribute to your team.
+As a developer with experience in building software solutions, I am drawn to {{COMPANY_NAME}}'s work in {{COMPANY_INDUSTRY}} and would welcome the chance to contribute to your team during my IT period.
 
 {{PERSONALIZATION}}
 
-Please let me know if there are any current or upcoming internship openings, or the appropriate person to contact.
+Please let me know if there are any current or upcoming SIWES/IT placement openings, or the appropriate person to contact.
 
 Portfolio: {{SENDER_PORTFOLIO}}
 LinkedIn: {{SENDER_LINKEDIN}}
@@ -140,7 +140,7 @@ def render_template(
         "RECIPIENT_NAME": recipient_name or "Hiring Team",
         "COMPANY_NAME": company_name,
         "COMPANY_INDUSTRY": company_industry,
-        "ROLE_TYPE": "Software Engineering Internship",
+        "ROLE_TYPE": "SIWES Industrial Training",
         "PERSONALIZATION": personalization if personalization else "",
     })
     
@@ -191,12 +191,13 @@ def generate_personalization(company_name: str, industry: str) -> str:
     User should customize this for each company.
     """
     templates = {
-        "Tech": f"I've been following {company_name}'s innovative tech solutions and am impressed by your engineering culture.",
-        "Finance": f"I admire {company_name}'s contribution to financial inclusion in Nigeria and the fintech innovation you're driving.",
-        "HealthCare": f"Your work at {company_name} in improving healthcare access in Nigeria resonates with my passion for impactful technology.",
-        "AI": f"I'm excited by {company_name}'s AI initiatives and would love to contribute to cutting-edge machine learning projects."
+        "Tech": f"I've been following {company_name}'s innovative tech solutions and am impressed by your engineering culture, which I believe would be an ideal environment for my IT placement.",
+        "Finance": f"I admire {company_name}'s contribution to financial inclusion in Nigeria and believe my SIWES placement here would give me hands-on fintech experience.",
+        "HealthCare": f"Your work at {company_name} in improving healthcare access in Nigeria resonates with my passion for impactful technology, and I'd love to do my IT placement with your team.",
+        "AI": f"I'm excited by {company_name}'s AI initiatives and would love to gain practical machine learning experience during my SIWES IT placement.",
+        "Banking": f"I am eager to gain practical banking technology experience at {company_name} during my SIWES Industrial Training placement."
     }
-    return templates.get(industry, f"I'm impressed by {company_name}'s work and would be excited to contribute to your team.")
+    return templates.get(industry, f"I'm impressed by {company_name}'s work and would be thrilled to complete my SIWES Industrial Training placement with your team.")
 
 
 if __name__ == "__main__":

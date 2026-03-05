@@ -100,9 +100,12 @@ class RateLimiter:
                 time.sleep(wait_seconds)
             
             elif "Min delay" in reason:
-                print(f"[RATE LIMIT] {reason}")
-                # Skip min delay for faster testing - just return True
-                return True
+                # Extract wait seconds from reason string and actually sleep
+                import re as _re
+                m = _re.search(r"Wait (\d+) seconds", reason)
+                wait_secs = int(m.group(1)) if m else self.min_delay_seconds
+                print(f"[RATE LIMIT] {reason} — sleeping {wait_secs}s...")
+                time.sleep(wait_secs)
     
     def record_send(self):
         """Record that an email was just sent."""
